@@ -1,950 +1,383 @@
-
-import streamlit as st
-import fitz
+import html
 import json
 import os
-import html
 
+import fitz
+import streamlit as st
 from google import genai
 
 
-# =====================================================
-# 1. PAGE CONFIGURATION
-# =====================================================
-
+# Streamlit must be started with: streamlit run app.py
 st.set_page_config(
-    page_title="ResumeIQ | AI Resume Analyzer",
+    page_title="ResumeIQ | Resume Analyzer",
+    page_icon="📄",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
 
-# =====================================================
-# 2. CUSTOM CSS
-# =====================================================
+st.markdown(
+    """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+    html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
+    .stApp { background: #f7f8fc; color: #20233a; }
+    .block-container { max-width: 1180px; padding-top: 2rem; padding-bottom: 3rem; }
+    [data-testid="stSidebar"] { background: #fff; border-right: 1px solid #e8eaf2; }
+    .brand { color: #6246d8; font-size: 1.55rem; font-weight: 800; padding: 1rem 0 1.5rem; }
+    .hero { background: linear-gradient(120deg, #5538c7, #8068ed); color: white; border-radius: 22px; padding: 2.2rem 2.4rem; margin-bottom: 1.5rem; }
+    .hero h1 { color: white; font-size: clamp(1.8rem, 3vw, 2.5rem); margin: 0 0 .6rem; letter-spacing: -.04em; }
+    .hero p { color: #eeeaff; margin: 0; max-width: 720px; line-height: 1.65; }
+    .eyebrow { color: #ded6ff; text-transform: uppercase; letter-spacing: .12em; font-weight: 700; font-size: .75rem; margin-bottom: .65rem; }
+    .section-title { color: #27243b; font-size: 1.35rem; font-weight: 750; margin: 1.7rem 0 .9rem; }
+    .panel { background: white; border: 1px solid #e8eaf2; border-radius: 16px; padding: 1.25rem 1.4rem; margin-bottom: 1rem; }
+    .panel-label { color: #77768a; font-size: .85rem; font-weight: 600; }
+    .panel-value { color: #30265a; font-size: 1.8rem; font-weight: 800; margin-top: .35rem; }
+    .panel-note { color: #818094; font-size: .85rem; line-height: 1.5; margin-top: .3rem; }
+    .tag { display: inline-block; background: #f0edff; color: #5e46c4; border-radius: 999px; padding: .42rem .75rem; margin: .2rem .25rem .2rem 0; font-size: .83rem; font-weight: 650; }
+    .feedback { background: #fff; border: 1px solid #e8eaf2; border-left: 4px solid #8a75e8; border-radius: 10px; padding: .8rem 1rem; margin: .55rem 0; line-height: 1.55; }
+    .score-wrap { background: white; border: 1px solid #e8eaf2; border-radius: 16px; padding: 1.3rem; text-align: center; }
+    .score { color: #6246d8; font-size: 3rem; line-height: 1.1; font-weight: 800; }
+    .muted { color: #77768a; }
+    .footer { text-align: center; color: #9291a2; font-size: .8rem; padding: 2.5rem 0 1rem; }
+    .stButton > button { border-radius: 10px; min-height: 2.8rem; font-weight: 700; }
+    .stButton > button[kind="primary"] { background: #6246d8; border-color: #6246d8; }
+    [data-testid="stFileUploader"] { background: white; border-radius: 12px; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
-st.markdown("""
-<style>
-
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
-* {
-    font-family: 'Inter', sans-serif;
-}
-
-.stApp {
-    background: #F7F7FB;
-}
-
-.block-container {
-    max-width: 1250px;
-    padding-top: 2rem;
-    padding-bottom: 3rem;
-}
-
-[data-testid="stSidebar"] {
-    background: #FFFFFF;
-    border-right: 1px solid #EAE8F1;
-}
-
-.brand {
-    font-size: 25px;
-    font-weight: 800;
-    color: #6849D8;
-    padding: 15px 0 35px;
-}
-
-.hero {
-    background: linear-gradient(120deg, #6849D8, #9178EC);
-    border-radius: 20px;
-    padding: 35px;
-    color: white;
-    margin-bottom: 28px;
-}
-
-.hero h1 {
-    font-size: 30px;
-    font-weight: 750;
-    color: white;
-    margin-bottom: 10px;
-}
-
-.hero p {
-    color: #EEE9FF;
-    font-size: 14px;
-    line-height: 1.7;
-}
-
-.section-heading {
-    font-size: 21px;
-    font-weight: 700;
-    color: #29243D;
-    margin: 25px 0 15px;
-}
-
-.card {
-    background: white;
-    border: 1px solid #EAE8F2;
-    border-radius: 16px;
-    padding: 22px;
-    margin-bottom: 15px;
-    min-height: 125px;
-}
-
-.card-title {
-    font-size: 14px;
-    color: #77738A;
-    font-weight: 500;
-    margin-bottom: 12px;
-}
-
-.card-value {
-    font-size: 30px;
-    font-weight: 750;
-    color: #30264F;
-}
-
-.card-description {
-    color: #858197;
-    font-size: 13px;
-    margin-top: 8px;
-    line-height: 1.6;
-}
-
-.score-card {
-    background: #FFFFFF;
-    border: 1px solid #EAE8F2;
-    border-radius: 18px;
-    padding: 25px;
-    text-align: center;
-}
-
-.score-circle {
-    width: 145px;
-    height: 145px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 20px auto;
-}
-
-.score-inner {
-    width: 118px;
-    height: 118px;
-    border-radius: 50%;
-    background: white;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-}
-
-.score-number {
-    font-size: 34px;
-    font-weight: 800;
-    color: #6849D8;
-}
-
-.score-caption {
-    font-size: 11px;
-    color: #89849B;
-}
-
-.skill {
-    display: inline-block;
-    padding: 8px 13px;
-    margin: 5px;
-    background: #F1EEFC;
-    color: #6749C9;
-    border-radius: 8px;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.feedback {
-    padding: 14px;
-    background: #F8F7FC;
-    border-radius: 10px;
-    margin: 10px 0;
-    color: #555168;
-    font-size: 14px;
-    line-height: 1.6;
-}
-
-.stButton > button {
-    border-radius: 9px;
-    min-height: 43px;
-    font-weight: 600;
-}
-
-.stButton > button[kind="primary"] {
-    background: #6849D8;
-    border: none;
-    color: white;
-}
-
-.stProgress > div > div > div > div {
-    background: #7354DB;
-}
-
-.footer {
-    text-align: center;
-    padding: 30px;
-    color: #9692A5;
-    font-size: 12px;
-}
-
-</style>
-""", unsafe_allow_html=True)
-
-
-# =====================================================
-# 3. SESSION STATE
-# =====================================================
 
 if "analysis" not in st.session_state:
-    st.session_state["analysis"] = None
-
+    st.session_state.analysis = None
 if "analysis_mode" not in st.session_state:
-    st.session_state["analysis_mode"] = None
+    st.session_state.analysis_mode = None
 
-
-# =====================================================
-# 4. GEMINI API CONFIGURATION
-# =====================================================
 
 def get_gemini_client():
-
+    """Return a Gemini client using an environment variable or Streamlit secret."""
     api_key = os.getenv("GEMINI_API_KEY")
-
     if not api_key:
         try:
             api_key = st.secrets["GEMINI_API_KEY"]
-        except Exception:
+        except (KeyError, FileNotFoundError):
             api_key = None
-
     if not api_key:
         raise ValueError(
-            "Gemini API key is missing. "
-            "Configure GEMINI_API_KEY."
+            "Gemini API key is not configured. Add GEMINI_API_KEY to your environment "
+            "or Streamlit secrets."
         )
-
     return genai.Client(api_key=api_key)
 
 
-# =====================================================
-# 5. PDF TEXT EXTRACTION
-# =====================================================
-
 def extract_resume_text(uploaded_file):
-
-    pdf_bytes = uploaded_file.getvalue()
-
-    document = fitz.open(
-        stream=pdf_bytes,
-        filetype="pdf"
-    )
-
-    resume_text = ""
-
-    for page in document:
-        resume_text += page.get_text() + "\n"
-
-    document.close()
-
-    if not resume_text.strip():
+    """Extract selectable text from an uploaded PDF resume."""
+    try:
+        with fitz.open(stream=uploaded_file.getvalue(), filetype="pdf") as document:
+            text = "\n".join(page.get_text() for page in document)
+    except Exception as exc:
+        raise ValueError("The uploaded file could not be read as a PDF.") from exc
+    if not text.strip():
         raise ValueError(
-            "No readable text found in this PDF. "
-            "Please upload a text-based resume."
+            "No readable text was found. Please upload a text-based PDF rather than a scanned image."
         )
+    return text
 
-    return resume_text
 
-
-# =====================================================
-# 6. GEMINI RESUME ANALYSIS
-# =====================================================
-
-def analyze_resume(
-    resume_text,
-    mode,
-    target_role="",
-    job_description=""
-):
-
+def analyze_resume(resume_text, mode, target_role="", job_description=""):
     client = get_gemini_client()
-
     prompt = f"""
-You are an expert AI resume analyst and career advisor.
-
-Analyze the candidate's resume carefully.
+You are an expert resume analyst and career advisor. Analyze the resume using only evidence in the document.
 
 RESUME CONTENT:
 {resume_text}
 
-ANALYSIS MODE:
-{mode}
+ANALYSIS MODE: {mode}
+TARGET ROLE: {target_role or "Not specified"}
+JOB DESCRIPTION: {job_description or "Not provided"}
 
-TARGET ROLE:
-{target_role or "Not specified"}
+Return one valid JSON object with these fields:
+- overview: concise candidate summary
+- resume_score: estimated resume quality score, number from 0 to 100 (not an official ATS score)
+- score_explanation: explain the assessment
+- technical_skills: array of technical skills found
+- soft_skills: array of soft skills supported by evidence
+- strengths: array of resume strengths
+- weaknesses: array of practical improvement areas
+- projects: array of project assessments
+- experience: array of experience assessments
+- career_recommendations: array of objects with role and reason
+- skill_gaps: array of useful skills to consider developing; don't assume an unmentioned skill is absent
+- improvement_plan: array of practical recommendations
+- rewritten_bullets: array of improved resume bullet points; never invent achievements or metrics
+- ats_readability: explain text readability and possible formatting issues; do not claim an actual ATS score
+- job_match_score: number from 0 to 100 only when a job description was supplied, otherwise null
+- job_match_analysis: explanation when a job description was supplied, otherwise null
 
-JOB DESCRIPTION:
-{job_description or "Not provided"}
-
-Return a valid JSON object with the following fields:
-
-overview:
-A concise summary of the candidate.
-
-resume_score:
-An estimated resume quality score from 0 to 100.
-Assess clarity, structure, content, skills and evidence.
-This is not an official ATS score.
-
-score_explanation:
-Explain the score and assessment criteria.
-
-technical_skills:
-An array of technical skills found in the resume.
-
-soft_skills:
-An array of soft skills supported by resume evidence.
-
-strengths:
-An array of resume strengths.
-
-weaknesses:
-An array of areas that need improvement.
-
-projects:
-An array of project assessments.
-
-experience:
-An array of experience assessments.
-
-career_recommendations:
-An array of objects containing role and reason.
-
-skill_gaps:
-An array of useful skills to develop.
-Do not assume a skill is absent merely because
-it is not mentioned in the resume.
-
-improvement_plan:
-An array of practical recommendations.
-
-rewritten_bullets:
-An array of improved resume bullet points.
-Never invent achievements or measurements.
-
-ats_readability:
-Explain extracted text readability and possible
-formatting issues. Do not claim an actual ATS score.
-
-job_match_score:
-A score from 0 to 100 only if a job description
-was supplied. Otherwise return null.
-
-job_match_analysis:
-Explain job alignment if a description was supplied.
-Otherwise return null.
-
-IMPORTANT:
-- Never invent candidate qualifications.
-- Separate missing evidence from missing skills.
-- Give practical and clear recommendations.
-- Do not guarantee employment.
-- Focus on the selected analysis mode.
-- Return valid JSON only.
+Be specific, distinguish missing evidence from missing skills, do not guarantee employment, focus on the selected mode, and return JSON only.
 """
-
     response = client.models.generate_content(
         model="gemini-2.5-flash",
         contents=prompt,
-        config={
-            "response_mime_type": "application/json"
-        }
+        config={"response_mime_type": "application/json"},
     )
-
     if not response.text:
-        raise ValueError("Gemini returned an empty response.")
-
-    result = json.loads(response.text)
-
+        raise ValueError("The AI returned an empty response. Please try again.")
+    try:
+        result = json.loads(response.text)
+    except json.JSONDecodeError as exc:
+        raise ValueError("The AI response could not be read. Please try again.") from exc
     score = result.get("resume_score")
-
-    if (
-        not isinstance(score, (int, float))
-        or isinstance(score, bool)
-        or not 0 <= score <= 100
-    ):
-        raise ValueError("Invalid resume score received.")
-
+    if isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 <= score <= 100:
+        raise ValueError("The AI returned an invalid resume score. Please try again.")
     return result
 
 
-# =====================================================
-# 7. DISPLAY HELPER FUNCTIONS
-# =====================================================
-
-def safe_text(value):
-    return html.escape(str(value))
-
-
-def make_card(title, value, description):
-
-    st.markdown(f"""
-    <div class="card">
-        <div class="card-title">{safe_text(title)}</div>
-        <div class="card-value">{safe_text(value)}</div>
-        <div class="card-description">
-            {safe_text(description)}
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+def display_text(value):
+    """Turn an AI response value into readable text instead of displaying raw JSON."""
+    if isinstance(value, dict):
+        return " · ".join(f"{key.replace('_', ' ').title()}: {val}" for key, val in value.items())
+    if isinstance(value, list):
+        return "; ".join(display_text(item) for item in value)
+    return str(value)
 
 
-def show_list(items):
-
+def show_list(items, empty_message="Nothing to show yet."):
     if not items:
-        st.caption("No information available.")
+        st.caption(empty_message)
         return
-
     if not isinstance(items, list):
         items = [items]
-
     for item in items:
-
-        if isinstance(item, dict):
-            item = json.dumps(item, ensure_ascii=False)
-
-        st.markdown(
-            f'<div class="feedback">{safe_text(item)}</div>',
-            unsafe_allow_html=True
-        )
+        safe = html.escape(display_text(item))
+        st.markdown(f'<div class="feedback">{safe}</div>', unsafe_allow_html=True)
 
 
-def show_skills(items):
-
+def show_skills(items, empty_message="No skills identified yet."):
     if not items:
-        st.caption("No skills identified.")
+        st.caption(empty_message)
         return
-
     if not isinstance(items, list):
         items = [items]
-
-    tags = "".join(
-        f'<span class="skill">{safe_text(item)}</span>'
-        for item in items
-    )
-
+    tags = "".join(f'<span class="tag">{html.escape(display_text(item))}</span>' for item in items)
     st.markdown(tags, unsafe_allow_html=True)
 
 
-# =====================================================
-# 8. SIDEBAR NAVIGATION
-# =====================================================
+def metric_card(label, value, note):
+    st.markdown(
+        f'<div class="panel"><div class="panel-label">{html.escape(str(label))}</div>'
+        f'<div class="panel-value">{html.escape(str(value))}</div>'
+        f'<div class="panel-note">{html.escape(str(note))}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def section(title):
+    st.markdown(f'<div class="section-title">{html.escape(title)}</div>', unsafe_allow_html=True)
+
 
 with st.sidebar:
-
-    st.markdown(
-        '<div class="brand">ResumeIQ</div>',
-        unsafe_allow_html=True
-    )
-
+    st.markdown('<div class="brand">📄 ResumeIQ</div>', unsafe_allow_html=True)
+    st.caption("Your resume, made easier to understand.")
     page = st.radio(
-        "Navigation",
-        [
-            "Dashboard",
-            "Resume Analysis",
-            "Career Insights",
-            "About"
-        ]
+        "Workspace",
+        ["Overview", "Analyze resume", "Career insights", "About"],
+        label_visibility="collapsed",
     )
-
     st.divider()
-
-    st.caption("AI Resume Intelligence Platform")
-    st.caption("Version 1.0")
-
-
-# =====================================================
-# 9. MAIN HEADER
-# =====================================================
-
-st.markdown("""
-<div class="hero">
-    <h1>Understand Your Resume Better</h1>
-
-    <p>
-        Analyze your resume, discover your strengths,
-        identify improvement areas and explore career opportunities.
-    </p>
-</div>
-""", unsafe_allow_html=True)
+    st.caption("AI-powered resume guidance")
+    st.caption("Your uploaded PDF is analyzed for this session.")
 
 
-# Get actual analysis results
+st.markdown(
+    '<div class="hero"><div class="eyebrow">Resume intelligence</div>'
+    '<h1>Make your next career move with confidence.</h1>'
+    '<p>Get clear, practical feedback on your resume, understand your strengths, and see where you can improve. Start by uploading a PDF resume.</p></div>',
+    unsafe_allow_html=True,
+)
 
-data = st.session_state.get("analysis")
+data = st.session_state.analysis
 
+if page == "Analyze resume":
+    section("Start your resume review")
+    st.write("Choose an analysis type, upload your PDF, and we’ll organize the feedback into an easy-to-read report.")
 
-# =====================================================
-# 10. RESUME ANALYSIS PAGE
-# =====================================================
-
-if page == "Resume Analysis":
-
-    st.markdown(
-        '<div class="section-heading">Analyze Your Resume</div>',
-        unsafe_allow_html=True
-    )
-
-    st.write(
-        "Upload your resume and select the type of "
-        "analysis you want."
-    )
-
-    uploaded_file = st.file_uploader(
-        "Upload your resume",
-        type=["pdf"],
-        help="Upload a text-based PDF resume."
-    )
-
-    mode = st.selectbox(
-        "Select analysis type",
-        [
-            "General Resume Analysis",
-            "Job-Specific Analysis",
-            "Career Guidance"
-        ]
-    )
-
-    target_role = ""
-    job_description = ""
-
-    if mode in [
-        "Job-Specific Analysis",
-        "Career Guidance"
-    ]:
-
-        target_role = st.text_input(
-            "Target career role",
-            placeholder="Example: AI/ML Engineer"
+    with st.container(border=True):
+        uploaded_file = st.file_uploader(
+            "1. Upload your resume (PDF)",
+            type=["pdf"],
+            help="Use a text-based PDF. Scanned image-only resumes may not be readable.",
         )
-
-    if mode == "Job-Specific Analysis":
-
-        job_description = st.text_area(
-            "Job description",
-            placeholder="Paste the job description here.",
-            height=180
+        mode = st.selectbox(
+            "2. What would you like help with?",
+            ["General Resume Analysis", "Job-Specific Analysis", "Career Guidance"],
         )
-
-    if uploaded_file:
-
-        st.success(
-            f"Selected file: {uploaded_file.name}"
-        )
-
-    if st.button(
-        "Analyze Resume",
-        type="primary",
-        use_container_width=True
-    ):
-
-        if not uploaded_file:
-
-            st.error("Please upload your resume.")
-
-        elif (
-            mode == "Job-Specific Analysis"
-            and not job_description.strip()
-        ):
-
-            st.error(
-                "Please enter the job description."
+        target_role = ""
+        job_description = ""
+        if mode in ("Job-Specific Analysis", "Career Guidance"):
+            target_role = st.text_input("Target role", placeholder="For example: Data Analyst")
+        if mode == "Job-Specific Analysis":
+            job_description = st.text_area(
+                "Paste the job description",
+                placeholder="Include the responsibilities and qualifications from the job listing.",
+                height=160,
             )
 
-        else:
+        if uploaded_file:
+            st.success(f"Ready to analyze: {uploaded_file.name}")
 
-            try:
+        analyze_clicked = st.button("Analyze my resume", type="primary", use_container_width=True)
+        if analyze_clicked:
+            if not uploaded_file:
+                st.error("Please upload a PDF resume first.")
+            elif mode == "Job-Specific Analysis" and not job_description.strip():
+                st.error("Please paste the job description for a job-specific review.")
+            else:
+                try:
+                    with st.spinner("Reading your resume and preparing your feedback…"):
+                        resume_text = extract_resume_text(uploaded_file)
+                        result = analyze_resume(
+                            resume_text[:40000], mode, target_role, job_description
+                        )
+                        st.session_state.analysis = result
+                        st.session_state.analysis_mode = mode
+                    st.success("Your resume review is ready. Open Overview or Career insights to explore it.")
+                except Exception as exc:
+                    st.error(str(exc))
 
-                with st.spinner(
-                    "Extracting resume information and analyzing..."
-                ):
+    if st.session_state.analysis:
+        st.info("You already have a review in this session. Run another analysis above to replace it.")
 
-                    resume_text = extract_resume_text(
-                        uploaded_file
-                    )
-
-                    if len(resume_text) > 40000:
-                        resume_text = resume_text[:40000]
-
-                    result = analyze_resume(
-                        resume_text=resume_text,
-                        mode=mode,
-                        target_role=target_role,
-                        job_description=job_description
-                    )
-
-                    st.session_state["analysis"] = result
-                    st.session_state["analysis_mode"] = mode
-
-                st.success(
-                    "Your resume analysis is complete."
-                )
-
-                st.rerun()
-
-            except Exception as error:
-
-                st.error(
-                    f"Analysis failed: {error}"
-                )
-
-
-# =====================================================
-# 11. DASHBOARD PAGE
-# =====================================================
-
-elif page == "Dashboard":
-
+elif page == "Overview":
     if not data:
-
-        st.info(
-            "Upload and analyze a resume to see your dashboard."
+        section("Your resume workspace")
+        st.markdown(
+            '<div class="panel"><h3 style="margin-top:0">Your feedback starts with one upload</h3>'
+            '<p class="muted">Get an estimated quality score, a clear skills snapshot, and specific suggestions for improving your resume.</p></div>',
+            unsafe_allow_html=True,
         )
-
-        if st.button("Go to Resume Analysis"):
-            st.session_state["analysis"] = None
+        col_a, col_b, col_c = st.columns(3)
+        with col_a:
+            metric_card("01 · Upload", "PDF resume", "Add a text-based PDF to begin")
+        with col_b:
+            metric_card("02 · Review", "AI feedback", "See strengths and improvement areas")
+        with col_c:
+            metric_card("03 · Plan", "Next steps", "Explore suggested roles and skills")
+        if st.button("Get started", type="primary"):
+            st.session_state._resume_page = "Analyze resume"
             st.rerun()
-
     else:
-
-        st.markdown(
-            '<div class="section-heading">Dashboard Overview</div>',
-            unsafe_allow_html=True
-        )
-
+        section("Your resume at a glance")
         score = int(data.get("resume_score", 0))
-
-        technical_skills = data.get(
-            "technical_skills", []
-        )
-
-        career_recommendations = data.get(
-            "career_recommendations", []
-        )
-
+        skills = data.get("technical_skills", [])
+        recommendations = data.get("career_recommendations", [])
         col1, col2, col3 = st.columns(3)
-
         with col1:
-            make_card(
-                "Resume Quality",
-                f"{score}/100",
-                "Estimated overall resume quality"
-            )
-
+            metric_card("Resume quality", f"{score}/100", "An estimate, not an official ATS score")
         with col2:
-            make_card(
-                "Technical Skills",
-                str(len(technical_skills)),
-                "Skills identified in your resume"
-            )
-
+            metric_card("Technical skills", len(skills) if isinstance(skills, list) else 1, "Skills identified in your resume")
         with col3:
-            make_card(
-                "Career Recommendations",
-                str(len(career_recommendations)),
-                "Potential career directions"
+            metric_card("Career ideas", len(recommendations) if isinstance(recommendations, list) else 1, "Potential directions to explore")
+
+        section("Resume quality")
+        left, right = st.columns([1, 2])
+        with left:
+            st.markdown(
+                f'<div class="score-wrap"><div class="panel-label">ESTIMATED SCORE</div>'
+                f'<div class="score">{score}<span style="font-size:1rem;color:#858397"> / 100</span></div></div>',
+                unsafe_allow_html=True,
             )
-
-        st.markdown(
-            '<div class="section-heading">Resume Quality</div>',
-            unsafe_allow_html=True
-        )
-
-        col1, col2 = st.columns([1, 2])
-
-        with col1:
-
-            score_degrees = score * 3.6
-
-            st.markdown(f"""
-            <div class="score-card">
-
-                <div class="card-title">
-                    Overall Resume Score
-                </div>
-
-                <div class="score-circle"
-                    style="background:conic-gradient(
-                    #7354DB {score_degrees}deg,
-                    #EEEAF8 {score_degrees}deg 360deg);">
-
-                    <div class="score-inner">
-
-                        <div class="score-number">
-                            {score}
-                        </div>
-
-                        <div class="score-caption">
-                            OUT OF 100
-                        </div>
-
-                    </div>
-                </div>
-
-                <div class="card-description">
-                    General resume quality assessment.
-                </div>
-
-            </div>
-            """, unsafe_allow_html=True)
-
-        with col2:
-
-            st.markdown("### Candidate Overview")
-
-            st.write(
-                data.get("overview", "Not available")
-            )
-
-            st.markdown("### Score Explanation")
-
-            st.write(
-                data.get("score_explanation", "")
-            )
-
             st.progress(score / 100)
+        with right:
+            st.markdown("#### Candidate overview")
+            st.write(data.get("overview", "No overview available."))
+            st.markdown("#### How to read this score")
+            st.write(data.get("score_explanation", "This score is an estimate based on the content provided."))
 
-        st.markdown(
-            '<div class="section-heading">Skills Analysis</div>',
-            unsafe_allow_html=True
-        )
+        section("Skills snapshot")
+        left, right = st.columns(2)
+        with left:
+            st.markdown("#### Technical skills")
+            show_skills(data.get("technical_skills", []))
+        with right:
+            st.markdown("#### People skills")
+            show_skills(data.get("soft_skills", []))
 
-        col1, col2 = st.columns(2)
-
-        with col1:
-
-            st.markdown("#### Technical Skills")
-
-            show_skills(
-                data.get("technical_skills", [])
-            )
-
-        with col2:
-
-            st.markdown("#### Soft Skills")
-
-            show_skills(
-                data.get("soft_skills", [])
-            )
-
-        st.markdown(
-            '<div class="section-heading">Resume Feedback</div>',
-            unsafe_allow_html=True
-        )
-
-        col1, col2 = st.columns(2)
-
-        with col1:
-
+        section("What’s working and what to improve")
+        left, right = st.columns(2)
+        with left:
             st.markdown("#### Strengths")
+            show_list(data.get("strengths", []))
+        with right:
+            st.markdown("#### Areas to improve")
+            show_list(data.get("weaknesses", []))
 
-            show_list(
-                data.get("strengths", [])
-            )
-
-        with col2:
-
-            st.markdown("#### Areas to Improve")
-
-            show_list(
-                data.get("weaknesses", [])
-            )
-
-        with st.expander("Project Analysis"):
-
-            show_list(
-                data.get("projects", [])
-            )
-
-        with st.expander("Experience Analysis"):
-
-            show_list(
-                data.get("experience", [])
-            )
-
-        with st.expander("Resume Readability"):
-
-            st.write(
-                data.get("ats_readability", "Not available")
-            )
+        with st.expander("Project and experience feedback"):
+            st.markdown("#### Projects")
+            show_list(data.get("projects", []))
+            st.markdown("#### Experience")
+            show_list(data.get("experience", []))
+        with st.expander("Resume readability"):
+            st.write(data.get("ats_readability", "No readability feedback available."))
 
         st.divider()
-
         st.download_button(
-            "Download Analysis Report",
-            data=json.dumps(
-                data,
-                indent=2,
-                ensure_ascii=False
-            ),
+            "Download your report (JSON)",
+            data=json.dumps(data, indent=2, ensure_ascii=False),
             file_name="resume_analysis.json",
             mime="application/json",
-            use_container_width=True
         )
+        st.caption("AI-generated suggestions are advisory. Review them before making changes to your resume.")
 
-        st.caption(
-            "AI-generated recommendations are advisory. "
-            "Review suggestions before editing your resume."
-        )
-
-
-# =====================================================
-# 12. CAREER INSIGHTS PAGE
-# =====================================================
-
-elif page == "Career Insights":
-
+elif page == "Career insights":
     if not data:
-
-        st.info(
-            "Analyze your resume first to view career insights."
-        )
-
+        st.info("Analyze a resume first to see personalized career insights.")
+        if st.button("Analyze a resume", type="primary"):
+            st.session_state._resume_page = "Analyze resume"
+            st.rerun()
     else:
-
-        st.markdown(
-            '<div class="section-heading">Career Recommendations</div>',
-            unsafe_allow_html=True
-        )
-
-        recommendations = data.get(
-            "career_recommendations", []
-        )
-
-        if recommendations:
-
-            for item in recommendations:
-
-                if isinstance(item, dict):
-
-                    role = item.get(
-                        "role", "Suggested career"
-                    )
-
-                    reason = item.get("reason", "")
-
-                else:
-
-                    role = str(item)
-                    reason = ""
-
-                make_card(
-                    "Recommended Career",
-                    role,
-                    reason
-                )
-
+        section("Career directions to explore")
+        recommendations = data.get("career_recommendations", [])
+        if not recommendations:
+            st.caption("No career recommendations were returned for this review.")
         else:
+            if not isinstance(recommendations, list):
+                recommendations = [recommendations]
+            for recommendation in recommendations:
+                if isinstance(recommendation, dict):
+                    role = recommendation.get("role", "Suggested career")
+                    reason = recommendation.get("reason", "")
+                else:
+                    role, reason = str(recommendation), ""
+                metric_card("Suggested role", role, reason)
 
-            st.info("No recommendations available.")
-
-        st.markdown(
-            '<div class="section-heading">Skills to Develop</div>',
-            unsafe_allow_html=True
-        )
-
-        show_list(
-            data.get("skill_gaps", [])
-        )
-
-        st.markdown(
-            '<div class="section-heading">Improvement Plan</div>',
-            unsafe_allow_html=True
-        )
-
-        show_list(
-            data.get("improvement_plan", [])
-        )
-
-        st.markdown(
-            '<div class="section-heading">Resume Bullet Improvements</div>',
-            unsafe_allow_html=True
-        )
-
-        show_list(
-            data.get("rewritten_bullets", [])
-        )
-
+        section("Skills you could build")
+        show_list(data.get("skill_gaps", []), "No additional skills were suggested.")
+        section("Practical improvement plan")
+        show_list(data.get("improvement_plan", []), "No improvement steps were returned.")
+        section("Resume bullet ideas")
+        show_list(data.get("rewritten_bullets", []), "No rewritten bullet suggestions were returned.")
         if data.get("job_match_score") is not None:
+            section("Job description comparison")
+            st.metric("Estimated alignment", f"{data['job_match_score']}/100")
+            st.write(data.get("job_match_analysis", ""))
 
-            st.markdown(
-                '<div class="section-heading">Job Match Analysis</div>',
-                unsafe_allow_html=True
-            )
-
-            st.metric(
-                "Estimated Job Match",
-                f"{data['job_match_score']}/100"
-            )
-
-            st.write(
-                data.get("job_match_analysis", "")
-            )
-
-
-# =====================================================
-# 13. ABOUT PAGE
-# =====================================================
-
-elif page == "About":
-
-    st.markdown("## About ResumeIQ")
-
-    st.write("""
-    ResumeIQ is an AI-powered resume analysis platform
-    designed for students, freshers and professionals.
-
-    It helps users understand their resume quality,
-    identify strengths, discover skills to develop,
-    compare resumes against job requirements and
-    explore career opportunities.
-    """)
-
-    st.markdown("### Main Features")
-
+else:
+    section("About ResumeIQ")
+    st.write(
+        "ResumeIQ helps students and professionals understand how their resume reads, "
+        "identify evidence-backed strengths, and plan practical improvements. "
+        "It can also compare resume content with a job description and suggest career directions."
+    )
+    st.markdown("#### What you can do")
     show_list([
-        "General resume quality analysis",
-        "Job-specific resume matching",
-        "Technical and soft skill identification",
-        "Career recommendations",
-        "Resume improvement suggestions",
-        "Downloadable analysis report"
+        "Review resume clarity and structure",
+        "Explore technical and soft skills found in the document",
+        "Compare a resume with a job description",
+        "Get career ideas and practical improvement suggestions",
+        "Download a copy of the analysis report",
     ])
+    st.caption("ResumeIQ provides AI-generated guidance, not hiring decisions or guarantees.")
 
-    st.markdown("### Technologies")
-
-    show_skills([
-        "Python",
-        "Streamlit",
-        "HTML",
-        "CSS",
-        "PyMuPDF",
-        "Gemini API"
-    ])
-
-
-# =====================================================
-# 14. FOOTER
-# =====================================================
-
-st.markdown("""
-<div class="footer">
-    ResumeIQ | AI-Powered Resume Analysis Platform
-</div>
-""", unsafe_allow_html=True)
+st.markdown('<div class="footer">ResumeIQ · Clearer resume feedback, one step at a time</div>', unsafe_allow_html=True)
